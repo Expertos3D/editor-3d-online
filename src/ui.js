@@ -134,11 +134,11 @@ function separar(n){ const M=new T3.Matrix4(),o=new T3.Object3D();coloca(o,n);o.
   const i=S.objs.indexOf(n);S.objs.splice(i,1,...K);S.sel=K.map(k=>k.id);commit();pintar(); }
 function borrar(){ if(!S.sel.length)return;const f=find(S.sel[0]);if(f&&f.par){if(f.par.kids.length<=2||f.par.kids[0]===f.n&&f.par.op==="restar"){st("Para quitar esta pieza, usa antes «Separar» en el grupo.","err");return;}f.par.kids=f.par.kids.filter(k=>k!==f.n);S.sel=[f.par.id];}else{const t=tops();S.objs=S.objs.filter(o=>!t.includes(o));S.sel=[];}commit();pintar(); }
 function duplicar(){const L=tops();if(!L.length)return;const b=caja3(L),dx=Math.ceil(b.max.x-b.min.x+5),N=L.map(o=>{const c=reid(clone(o));c.pos[0]+=dx;return c;});S.objs.push(...N);S.sel=N.map(o=>o.id);commit();pintar();}
-function aCama(){ const T=tops(),L=T.length?T:S.objs,z=o=>{const b=safe(()=>bb(o));return b&&Math.abs(b.min[2])>.001?b.min[2]:0;},M=L.filter(z);
-  if(M.length){M.forEach(o=>o.pos[2]=+(o.pos[2]-z(o)).toFixed(4));commit();pintar();}
-  const otras=S.objs.some(o=>!L.includes(o)&&z(o)),n=M.length;
-  st(!S.objs.length?"Añade primero una figura.":n?(n===1?`«${M[0].name}» queda apoyada en la cama.`:`${n} piezas quedan apoyadas en la cama.`):(L.length===1?`«${L[0].name}» ya está apoyada en la cama.`:"Todas las piezas ya están apoyadas en la cama.")+(otras?" Para bajar las demás, selecciónalas.":""),S.objs.length?"ok":"err");
-  const e=$(".e3ded-st");void e.offsetWidth;e.classList.add("is-av"); }
+// Piezas que no tocan la cama: primero las seleccionadas; si ya están apoyadas, todas las demás (los agujeros sin restar se respetan)
+const alto=o=>{const b=safe(()=>bb(o));return b&&Math.abs(b.min[2])>.01?b.min[2]:0;};
+const sueltas=()=>{const T=tops().filter(alto);return T.length?T:S.objs.filter(o=>!(SH[o.type]&&SH[o.type].her)&&alto(o));};
+function aCama(){ const M=sueltas(),n=M.length;if(!n)return;M.forEach(o=>o.pos[2]=+(o.pos[2]-alto(o)).toFixed(4));commit();pintar();
+  st(n===1?`Listo: «${M[0].name}» ya toca la cama.`:`Listo: ${n} piezas ya tocan la cama.`,"ok"); }
 function alinear(eje,q){const L=tops();if(L.length<2)return;const a=safe(()=>bb(L[0]));if(!a)return;L.slice(1).forEach(o=>{const b=safe(()=>bb(o));if(!b)return;const mv=(i,d)=>o.pos[i]=+(o.pos[i]+d).toFixed(4);
    if(eje==="enc"){mv(0,(a.min[0]+a.max[0]-b.min[0]-b.max[0])/2);mv(1,(a.min[1]+a.max[1]-b.min[1]-b.max[1])/2);mv(2,a.max[2]-b.min[2]);return;}
    const i=+eje;mv(i,q==="0"?a.min[i]-b.min[i]:q==="2"?a.max[i]-b.max[i]:(a.min[i]+a.max[i]-b.min[i]-b.max[i])/2);});commit();pintar();}
@@ -185,7 +185,7 @@ function panel(){ const ac=document.activeElement,fk=ac&&root.contains(ac)&&ac.d
     if(!par)h+=`<div class="e3ded-c"><h4>Color</h4><div class="e3ded-col">${PAL.map(c=>`<button type="button" data-col="${c}" aria-label="Color ${c}" aria-pressed="${c===n.color}" style="background:${c}"></button>`).join("")}</div></div>`; }
   const bx=T.length&&safe(()=>caja3(T)),sp=i=>bx&&!bx.isEmpty()?Math.ceil(bx.max.getComponent(i)-bx.min.getComponent(i)+5):20;
   if(T.length) h+=`<details class="e3ded-c"${root.dataset.rep?" open":""}><summary>Repetir en filas</summary><div class="e3ded-2">${inp('data-r="nx"',2,"Columnas (X)","")}${inp('data-r="sx"',sp(0),"Separación X")}${inp('data-r="ny"',1,"Filas (Y)","")}${inp('data-r="sy"',sp(1),"Separación Y")}</div><p class="e3ded-p">La separación se mide entre centros.</p><div class="e3ded-bs"><button type="button" data-a="rep">Crear copias</button></div></details>`;
-  $(".e3ded-pr").innerHTML=h;$$('[data-a="dup"],[data-a="del"]').forEach(b=>b.disabled=!S.sel.length);$('[data-m="rotate"]').disabled=T.length!==1;$$("[data-m]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===S.modo));
+  $(".e3ded-pr").innerHTML=h;$$('[data-a="dup"],[data-a="del"]').forEach(b=>b.disabled=!S.sel.length);$('[data-m="rotate"]').disabled=T.length!==1;{const c=$('[data-a="cama"]'),v=!sueltas().length;c.disabled=v;c.title=v?S.objs.length?"Todas las piezas ya tocan la cama":"Todavía no hay piezas":"Baja hasta la cama las piezas que están en el aire";}$$("[data-m]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===S.modo));
   if(fk){const q=$(fk);if(q){q.focus({preventScroll:true});try{q.setSelectionRange(ss,ss);}catch(e){}}} medidas(); }
 function aplica(t){ const f=S.sel.length===1&&find(S.sel[0]);if(!f)return;const n=f.n,d=t.dataset;st("");
   if(d.k==="name"){n.name=t.value.trim()||"Pieza";}
