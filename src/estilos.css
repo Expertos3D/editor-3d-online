@@ -24,6 +24,7 @@
 .e3ded-hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(15,23,42,.86);color:#fff;border-radius:10px;padding:10px 16px;pointer-events:none;text-align:center}
 .e3ded-empty{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border:1px solid var(--l);border-radius:14px;padding:18px;width:min(330px,calc(100% - 24px));text-align:center;box-shadow:0 8px 30px rgba(15,23,42,.1)}
 .e3ded-empty p{margin:0 0 12px;color:var(--m)}.e3ded-empty div{display:grid;gap:7px}
+.e3ded-fig.is-av{border-radius:10px}:is(.e3ded-fig,.e3ded-st).is-av{animation:e3dav 1.6s ease-out}@keyframes e3dav{0%,60%{box-shadow:0 0 0 4px #93C5FD}100%{box-shadow:0 0 0 4px transparent}}
 .e3ded-pie{grid-area:pie;border-top:1px solid var(--l);padding:9px 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .e3ded-pie input[type=text]{width:150px;border:1px solid #CBD5E1;border-radius:8px;padding:6px 9px;background:#fff}
 .e3ded-pie label{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--m)}

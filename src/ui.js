@@ -134,7 +134,11 @@ function separar(n){ const M=new T3.Matrix4(),o=new T3.Object3D();coloca(o,n);o.
   const i=S.objs.indexOf(n);S.objs.splice(i,1,...K);S.sel=K.map(k=>k.id);commit();pintar(); }
 function borrar(){ if(!S.sel.length)return;const f=find(S.sel[0]);if(f&&f.par){if(f.par.kids.length<=2||f.par.kids[0]===f.n&&f.par.op==="restar"){st("Para quitar esta pieza, usa antes «Separar» en el grupo.","err");return;}f.par.kids=f.par.kids.filter(k=>k!==f.n);S.sel=[f.par.id];}else{const t=tops();S.objs=S.objs.filter(o=>!t.includes(o));S.sel=[];}commit();pintar(); }
 function duplicar(){const L=tops();if(!L.length)return;const b=caja3(L),dx=Math.ceil(b.max.x-b.min.x+5),N=L.map(o=>{const c=reid(clone(o));c.pos[0]+=dx;return c;});S.objs.push(...N);S.sel=N.map(o=>o.id);commit();pintar();}
-function aCama(){const L=tops().length?tops():S.objs;L.forEach(o=>{const b=safe(()=>bb(o));if(b)o.pos[2]=+(o.pos[2]-b.min[2]).toFixed(4);});commit();pintar();}
+function aCama(){ const T=tops(),L=T.length?T:S.objs,z=o=>{const b=safe(()=>bb(o));return b&&Math.abs(b.min[2])>.001?b.min[2]:0;},M=L.filter(z);
+  if(M.length){M.forEach(o=>o.pos[2]=+(o.pos[2]-z(o)).toFixed(4));commit();pintar();}
+  const otras=S.objs.some(o=>!L.includes(o)&&z(o)),n=M.length;
+  st(!S.objs.length?"Añade primero una figura.":n?(n===1?`«${M[0].name}» queda apoyada en la cama.`:`${n} piezas quedan apoyadas en la cama.`):(L.length===1?`«${L[0].name}» ya está apoyada en la cama.`:"Todas las piezas ya están apoyadas en la cama.")+(otras?" Para bajar las demás, selecciónalas.":""),S.objs.length?"ok":"err");
+  const e=$(".e3ded-st");void e.offsetWidth;e.classList.add("is-av"); }
 function alinear(eje,q){const L=tops();if(L.length<2)return;const a=safe(()=>bb(L[0]));if(!a)return;L.slice(1).forEach(o=>{const b=safe(()=>bb(o));if(!b)return;const mv=(i,d)=>o.pos[i]=+(o.pos[i]+d).toFixed(4);
    if(eje==="enc"){mv(0,(a.min[0]+a.max[0]-b.min[0]-b.max[0])/2);mv(1,(a.min[1]+a.max[1]-b.min[1]-b.max[1])/2);mv(2,a.max[2]-b.min[2]);return;}
    const i=+eje;mv(i,q==="0"?a.min[i]-b.min[i]:q==="2"?a.max[i]-b.max[i]:(a.min[i]+a.max[i]-b.min[i]-b.max[i])/2);});commit();pintar();}
@@ -162,7 +166,7 @@ function medidas(){ const f=S.sel.map(find).filter(Boolean),e=$(".e3ded-med");le
   e.textContent=t;e.hidden=!t; }
 function lista(L,niv=0,par=null){return L.map((n,i)=>{const on=S.sel.includes(n.id),er=nodes.get(n.id)&&nodes.get(n.id).err;return `<div class="e3ded-li${on?" is-on":""}" style="--n:${niv}">${niv?`<b>${par.op==="restar"&&i?"−":par.op==="cortar"&&i?"∩":i?"+":"·"}</b>`:`<input type="checkbox" data-ck="${n.id}" ${on?"checked":""} aria-label="Seleccionar ${esc(n.name)}">`}<button type="button" data-s="${n.id}"><i style="background:${n.color}"></i>${esc(n.name)}${er?" ⚠":""}</button></div>`+(n.kids?lista(n.kids,niv+1,n):"");}).join("");}
 function panel(){ const ac=document.activeElement,fk=ac&&root.contains(ac)&&ac.dataset?[...ac.attributes].filter(a=>/^data-(p|v|c|r|k)$/.test(a.name)).map(a=>`[${a.name}="${a.value}"]`)[0]:null,ss=fk&&ac.selectionStart;
-  $(".e3ded-empty").hidden=S.objs.length>0;$(".e3ded-lst").innerHTML=S.objs.length?lista(S.objs):'<p class="e3ded-p">Todavía no hay piezas.</p>';
+  $(".e3ded-empty").hidden=S.objs.length>0||!!S.elige;$(".e3ded-lst").innerHTML=S.objs.length?lista(S.objs):'<p class="e3ded-p">Todavía no hay piezas.</p>';
   const f=S.sel.map(find).filter(Boolean),T=tops();let h="";
   if(!f.length) h='<p class="e3ded-p">Toca una pieza para cambiar sus medidas. Con Mayús, o con las casillas de «Piezas», eliges varias para unirlas o restarlas.</p>';
   if(T.length>1){ h+=`<div class="e3ded-c"><h4>Combinar ${T.length} piezas</h4><label class="e3ded-f"><span>Pieza principal</span><select data-c="base">${T.map(o=>`<option value="${o.id}">${esc(o.name)}</option>`).join("")}</select></label>
@@ -193,6 +197,13 @@ function aplica(t){ const f=S.sel.length===1&&find(S.sel[0]);if(!f)return;const 
      try{ev(n);}catch(e){n.p[d.p]=a;st(e.message,"err");return panel();}}}}
   commit();pintar(); }
 
+// Cierra la ventana inicial y lleva a la lista de figuras
+function elegir(){ S.elige=true;$(".e3ded-empty").hidden=true;tab("fig");st("Toca una figura para colocarla en la mesa.");
+  const f=$(".e3ded-fig"),q=matchMedia("(prefers-reduced-motion:reduce)").matches;
+  if(getComputedStyle($(".e3ded-tabs")).display!=="none"){const p=root.classList.contains("is-full");(p?root:window).scrollBy({top:$(".e3ded-bar").getBoundingClientRect().bottom-(p?0:63),behavior:q?"auto":"smooth"});}
+  else $(".e3ded-izq").scrollTop=0;
+  f.querySelector("button").focus({preventScroll:true});f.classList.remove("is-av");void f.offsetWidth;f.classList.add("is-av"); }
+
 // ---- eventos ----
 function eventos(){ $(".e3ded-open").addEventListener("click",abrir);
   $(".e3ded-fig").innerHTML=GR.map(([t,L])=>`<h4>${t}</h4><div class="e3ded-g">${L.map(k=>`<button type="button" data-f="${k}">${ic(IC[k])}<span>${SH[k].n}</span></button>`).join("")}</div>`).join("");
@@ -200,7 +211,7 @@ function eventos(){ $(".e3ded-open").addEventListener("click",abrir);
    if(d.f)add(d.f);else if(d.s)sel(+d.s,e.shiftKey||e.ctrlKey||e.metaKey);else if(d.o)unir(d.o);else if(d.al)alinear(d.al,d.q);else if(d.x)exportar(d.x);else if(d.t)tab(d.t);else if(d.w)vista(d.w);else if(d.e)ejemplo(d.e);else if(d.m){S.modo=d.m;pintar();}
    else if(d.col){const L=tops();L.forEach(o=>o.color=d.col);commit();pintar();}
    else if(d.a)({undo:()=>ir(-1),redo:()=>ir(1),dup:duplicar,del:borrar,cama:aCama,sep:()=>separar(tops()[0]),rep:repetir,open:()=>$(".e3ded-file").click(),full:pleno,
-     nuevo:()=>{S.objs=[];S.sel=[];commit();pintar();st("Mesa vacía. Con «Deshacer» recuperas lo anterior.","ok");}}[d.a]||(()=>{}))(); });
+     elegir,nuevo:()=>{S.elige=false;S.objs=[];S.sel=[];commit();pintar();st("Mesa vacía. Con «Deshacer» recuperas lo anterior.","ok");}}[d.a]||(()=>{}))(); });
   root.addEventListener("change",e=>{const t=e.target,d=t.dataset;if(!ready)return;if(d.ck){sel(+d.ck,true);}else if(d.c==="cama"){S.cama=+t.value;dibCama();medidas();}else if(d.c==="paso"){S.paso=+t.value;pivote();}else if(t.classList.contains("e3ded-file")){abrirArch(t.files[0]);t.value="";}else if(d.p||d.v||d.k)aplica(t);});
   root.addEventListener("toggle",e=>{if(e.target.tagName==="DETAILS"&&e.target.closest(".e3ded-pr"))root.dataset.rep=e.target.open?"1":"";},true);
   root.addEventListener("keydown",e=>{if(!ready)return;const t=e.target,en=/INPUT|SELECT|TEXTAREA/.test(t.tagName)&&t.type!=="checkbox";
