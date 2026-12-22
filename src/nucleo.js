@@ -15,6 +15,12 @@ function initKernel(w){
   wrap(MF.prototype,["translate","rotate","transform","scale","mirror","add","subtract","intersect","calculateNormals","hull"]);
   wrap(CS,["circle","square","union","hull"]);
   wrap(CS.prototype,["offset","extrude","revolve","translate","rotate","scale","add","subtract","intersect","hull"]);
+  // Los sólidos y secciones heredan sus métodos de la clase interna de embind, no de MF.prototype / CS.prototype:
+  // sin esto translate, rotate, add… no se apuntan en scope() y la memoria WASM se agota tras ~100 cálculos
+  const m0=MF.cube([1,1,1]),c0=CS.square([1,1]),pm=Object.getPrototypeOf(m0),pc=Object.getPrototypeOf(c0);
+  if(pm!==MF.prototype) wrap(pm,["translate","rotate","transform","scale","mirror","add","subtract","intersect","calculateNormals","hull"]);
+  if(pc!==CS.prototype) wrap(pc,["offset","extrude","revolve","translate","rotate","scale","add","subtract","intersect","hull"]);
+  m0.delete(); c0.delete();
 }
 const poly=p=>reg(new CS([p],"NonZero"));
 const cyl=(r1,r2,h,z=0,n=SEG)=>MF.cylinder(h,Math.max(r1,1e-4),Math.max(r2,0),n).translate([0,0,z]);
