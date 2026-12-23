@@ -157,7 +157,7 @@ async function zip(files){ const T=new Uint32Array(256);for(let n=0;n<256;n++){l
   const cs=cen.reduce((a,x)=>a+x.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
   return new Uint8Array(await new Blob([...out,...cen,e.buffer]).arrayBuffer()); }
 function readSTL(buf){ const d=new DataView(buf);let tri=[];const n=buf.byteLength>=84?d.getUint32(80,true):0;
-  if(buf.byteLength>=84&&84+50*n===buf.byteLength&&n){ if(n>5e5) throw Error("El STL tiene más de 500.000 triángulos. Redúcelo antes de abrirlo."); tri=new Float32Array(n*9);for(let i=0;i<n;i++)for(let j=0;j<9;j++)tri[i*9+j]=d.getFloat32(96+50*i+4*j,true); }
+  if(buf.byteLength>=84&&84+50*n<=buf.byteLength&&n){ if(n>5e5) throw Error("El STL tiene más de 500.000 triángulos. Redúcelo antes de abrirlo."); tri=new Float32Array(n*9);for(let i=0;i<n;i++)for(let j=0;j<9;j++)tri[i*9+j]=d.getFloat32(96+50*i+4*j,true); }
   else { const s=new TextDecoder().decode(buf),r=/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g;let m;while((m=r.exec(s)))tri.push(+m[1],+m[2],+m[3]); if(!tri.length||tri.length%9||tri.some(x=>!isFinite(x))) throw Error("No parece un archivo STL válido."); }
   let a=[1/0,1/0,1/0],b=[-1/0,-1/0,-1/0];for(let i=0;i<tri.length;i++){const j=i%3;a[j]=Math.min(a[j],tri[i]);b[j]=Math.max(b[j],tri[i]);}
   const cx=(a[0]+b[0])/2,cy=(a[1]+b[1])/2,cz=a[2];
