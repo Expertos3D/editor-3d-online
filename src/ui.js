@@ -23,12 +23,19 @@ const IC={caja:'<path d="M5 10l11-5 11 5v12l-11 5-11-5zM5 10l11 5 11-5M16 15v12"
 const GR=[["Básicas",["caja","cilindro","esfera","cono","prisma","tubo","cuna","anillo","ranura"]],["Tornillería y cajas",["tornillo","tuerca","rosca","paso","hueca"]]];
 
 // ---- carga ----
-async function abrir(){ const b=$(".e3ded-open");if(b.disabled)return;b.disabled=true;b.textContent="Cargando…";
-  try{ const [t,o,c,m]=await Promise.all([import(CDN+V3+"/+esm"),import(CDN+V3+"/examples/jsm/controls/OrbitControls.js/+esm"),import(CDN+V3+"/examples/jsm/controls/TransformControls.js/+esm"),import(CDN+VM+"/manifold.js")]);
-    const w=await m.default({locateFile:()=>CDN+VM+"/manifold.wasm"});w.setup();if(!MF)initKernel(w);T3=t;
-    $(".e3ded-cover").hidden=true;$(".e3ded-app").hidden=false;montar(o.OrbitControls,c.TransformControls);ready=true;
+// cartel mientras se descargan las librerías: dos pasos con barra y segundos
+const carga={prog:0,t0:0,reloj:0,
+  pinta(){const s=Math.round((Date.now()-this.t0)/1000);$(".e3ded-barra i").style.width=(this.prog<1?5+80*this.prog:92)+"%";$(".e3ded-c1").textContent=this.prog<1?"Paso 1 de 2: programa 3D":"Paso 2 de 2: preparando la cama y las herramientas";
+    $(".e3ded-c2").textContent=s<4?"Suele tardar unos segundos.":s<15?`Han pasado ${s} s. Con una conexión lenta puede tardar unos 15 s.`:s<45?`Han pasado ${s} s. La conexión va lenta: espera un poco, no hace falta recargar.`:`Han pasado ${s} s. Tarda más de lo normal: puedes esperar o recargar la página.`;},
+  abre(){this.prog=0;this.t0=Date.now();$(".e3ded-open").hidden=true;$(".e3ded-err").textContent="";$(".e3ded-carga").hidden=false;this.pinta();clearInterval(this.reloj);this.reloj=setInterval(()=>this.pinta(),500);},
+  cierra(){clearInterval(this.reloj);$(".e3ded-carga").hidden=true;$(".e3ded-open").hidden=false;}};
+const lib=p=>p.then(x=>{carga.prog=Math.min(.99,carga.prog+.2);return x;});
+async function abrir(){ const b=$(".e3ded-open");if(b.disabled)return;b.disabled=true;carga.abre();
+  try{ const [t,o,c,m]=await Promise.all([lib(import(CDN+V3+"/+esm")),lib(import(CDN+V3+"/examples/jsm/controls/OrbitControls.js/+esm")),lib(import(CDN+V3+"/examples/jsm/controls/TransformControls.js/+esm")),lib(import(CDN+VM+"/manifold.js"))]);
+    const w=await m.default({locateFile:()=>CDN+VM+"/manifold.wasm"});w.setup();if(!MF)initKernel(w);T3=t;carga.prog=1;carga.pinta();await new Promise(r=>setTimeout(r,60));
+    carga.cierra();$(".e3ded-cover").hidden=true;$(".e3ded-app").hidden=false;montar(o.OrbitControls,c.TransformControls);ready=true;
     let d=null;try{d=await idb("get");}catch(e){} if(d&&d.objs&&d.objs.length){cargar(d);st("Se ha recuperado tu último proyecto, guardado en este navegador.","ok");}else{commit(true);} pintar();
-  }catch(e){ console.error(e);b.disabled=false;b.textContent="Reintentar";$(".e3ded-err").textContent=/WebGL/i.test(e.message)?"Tu navegador tiene desactivados los gráficos 3D (WebGL).":"No se pudo cargar el editor. Comprueba la conexión e inténtalo de nuevo."; } }
+  }catch(e){ console.error(e);carga.cierra();$(".e3ded-cover").hidden=false;$(".e3ded-app").hidden=true;b.disabled=false;b.textContent="Reintentar";$(".e3ded-err").textContent=/WebGL/i.test(e.message)?"Tu navegador tiene desactivados los gráficos 3D (WebGL).":"No se pudo cargar el editor. Comprueba la conexión e inténtalo de nuevo."; } }
 function montar(OC,TC){ const box=$(".e3ded-view"),cv=$("canvas");
   ren=new T3.WebGLRenderer({canvas:cv,antialias:true,alpha:false});ren.setPixelRatio(Math.min(devicePixelRatio||1,2));
   scene=new T3.Scene();scene.background=new T3.Color("#EEF2F7");camera=new T3.PerspectiveCamera(40,1,.5,6000);camera.up.set(0,0,1);
