@@ -19,6 +19,11 @@
 .e3ded-cover svg{width:min(100%,420px);height:auto}.e3ded-cover p{margin:0;max-width:56ch;color:var(--m)}
 #e3ded .e3ded-open{background:var(--b);border-color:var(--b);color:#fff;padding:14px 26px;font-size:17px;border-radius:10px}#e3ded .e3ded-open:hover:not(:disabled){background:#1E40AF;color:#fff}
 .e3ded-err{color:#B91C1C!important;min-height:0}
+.e3ded-carga{width:min(380px,100%)}.e3ded-carga b{display:block;font-size:18px;line-height:1.3}.e3ded-carga p{font-size:15px;color:var(--i)}.e3ded-carga p+p{font-size:14px;color:var(--m);margin-top:4px}
+.e3ded-barra{position:relative;height:12px;border-radius:99px;background:#CBD5E1;overflow:hidden;margin:14px 0 12px}
+.e3ded-barra i{position:absolute;inset:0 auto 0 0;width:5%;border-radius:99px;background:var(--b);overflow:hidden;transition:width .35s}
+.e3ded-barra i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.65),transparent);animation:e3ded-brilla 1.2s linear infinite}
+@keyframes e3ded-brilla{from{transform:translateX(-100%)}to{transform:translateX(100%)}}@media(prefers-reduced-motion:reduce){.e3ded-barra i::after{animation:none}}
 .e3ded-app{border:1px solid var(--l);border-radius:16px;overflow:hidden;background:#fff;display:grid;grid-template:"bar bar bar" auto "izq view der" minmax(0,1fr) "pie pie pie" auto/232px minmax(0,1fr) 300px;height:min(780px,88vh);min-height:600px}
 .e3ded-bar{grid-area:bar;display:flex;flex-wrap:wrap;gap:6px;padding:9px 10px;border-bottom:1px solid var(--l);align-items:center}
 .e3ded-bar .sp{flex:1}.e3ded-bar label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--m)}
@@ -65,6 +70,7 @@
 <svg viewBox="0 0 420 190" role="img" aria-label="Tornillo, tuerca y caja dibujados sobre una cama de impresión"><path d="M20 150L130 95h270l-70 70H50z" fill="#E2E8F0" stroke="#94A3B8"/><path d="M75 122h270M50 137h310M170 95l-60 70M230 95l-40 70M290 95l-20 70" stroke="#CBD5E1"/><g stroke="#0F172A" stroke-width="2" stroke-linejoin="round"><path d="M95 128l14-8h34l14 8v14l-14 8h-34l-14-8z" fill="#2563EB"/><path d="M112 121V50q14-8 28 0v71q-14 7-28 0z" fill="#60A5FA"/><path d="M112 62l28 7M112 74l28 7M112 86l28 7M112 98l28 7M112 110l28 7" fill="none"/><path d="M190 118l13-10h30l13 10v14l-13 10h-30l-13-10z" fill="#F97316"/><path d="M190 118l13 10h30l13-10" fill="none"/><ellipse cx="218" cy="118" rx="13" ry="6" fill="#fff"/><path d="M275 82l45-18 45 18v42l-45 20-45-20z" fill="#22C55E"/><path d="M275 82l45 20 45-20M320 102v42" fill="none"/><path d="M285 82l35-13 35 13-35 15z" fill="#DCFCE7"/></g></svg>
 <p>Combina figuras con medidas exactas, añade roscas métricas y descarga el STL o el 3MF. Funciona en tu navegador, sin cuenta: tus piezas no se envían a ningún servidor.</p>
 <button type="button" class="e3ded-open">Abrir el editor</button>
+<div class="e3ded-carga" hidden><b role="status">Abriendo el editor 3D</b><div class="e3ded-barra"><i></i></div><p class="e3ded-c1"></p><p class="e3ded-c2"></p></div>
 <p class="e3ded-err" role="alert"></p>
 </div>
 <div class="e3ded-app" hidden>
@@ -274,12 +280,19 @@ const IC={caja:'<path d="M5 10l11-5 11 5v12l-11 5-11-5zM5 10l11 5 11-5M16 15v12"
 const GR=[["Básicas",["caja","cilindro","esfera","cono","prisma","tubo","cuna","anillo","ranura"]],["Tornillería y cajas",["tornillo","tuerca","rosca","paso","hueca"]]];
 
 // ---- carga ----
-async function abrir(){ const b=$(".e3ded-open");if(b.disabled)return;b.disabled=true;b.textContent="Cargando…";
-  try{ const [t,o,c,m]=await Promise.all([import(CDN+V3+"/+esm"),import(CDN+V3+"/examples/jsm/controls/OrbitControls.js/+esm"),import(CDN+V3+"/examples/jsm/controls/TransformControls.js/+esm"),import(CDN+VM+"/manifold.js")]);
-    const w=await m.default({locateFile:()=>CDN+VM+"/manifold.wasm"});w.setup();if(!MF)initKernel(w);T3=t;
-    $(".e3ded-cover").hidden=true;$(".e3ded-app").hidden=false;montar(o.OrbitControls,c.TransformControls);ready=true;
+// cartel mientras se descargan las librerías: dos pasos con barra y segundos
+const carga={prog:0,t0:0,reloj:0,
+  pinta(){const s=Math.round((Date.now()-this.t0)/1000);$(".e3ded-barra i").style.width=(this.prog<1?5+80*this.prog:92)+"%";$(".e3ded-c1").textContent=this.prog<1?"Paso 1 de 2: programa 3D":"Paso 2 de 2: preparando la cama y las herramientas";
+    $(".e3ded-c2").textContent=s<4?"Suele tardar unos segundos.":s<15?`Han pasado ${s} s. Con una conexión lenta puede tardar unos 15 s.`:s<45?`Han pasado ${s} s. La conexión va lenta: espera un poco, no hace falta recargar.`:`Han pasado ${s} s. Tarda más de lo normal: puedes esperar o recargar la página.`;},
+  abre(){this.prog=0;this.t0=Date.now();$(".e3ded-open").hidden=true;$(".e3ded-err").textContent="";$(".e3ded-carga").hidden=false;this.pinta();clearInterval(this.reloj);this.reloj=setInterval(()=>this.pinta(),500);},
+  cierra(){clearInterval(this.reloj);$(".e3ded-carga").hidden=true;$(".e3ded-open").hidden=false;}};
+const lib=p=>p.then(x=>{carga.prog=Math.min(.99,carga.prog+.2);return x;});
+async function abrir(){ const b=$(".e3ded-open");if(b.disabled)return;b.disabled=true;carga.abre();
+  try{ const [t,o,c,m]=await Promise.all([lib(import(CDN+V3+"/+esm")),lib(import(CDN+V3+"/examples/jsm/controls/OrbitControls.js/+esm")),lib(import(CDN+V3+"/examples/jsm/controls/TransformControls.js/+esm")),lib(import(CDN+VM+"/manifold.js"))]);
+    const w=await m.default({locateFile:()=>CDN+VM+"/manifold.wasm"});w.setup();if(!MF)initKernel(w);T3=t;carga.prog=1;carga.pinta();await new Promise(r=>setTimeout(r,60));
+    carga.cierra();$(".e3ded-cover").hidden=true;$(".e3ded-app").hidden=false;montar(o.OrbitControls,c.TransformControls);ready=true;
     let d=null;try{d=await idb("get");}catch(e){} if(d&&d.objs&&d.objs.length){cargar(d);st("Se ha recuperado tu último proyecto, guardado en este navegador.","ok");}else{commit(true);} pintar();
-  }catch(e){ console.error(e);b.disabled=false;b.textContent="Reintentar";$(".e3ded-err").textContent=/WebGL/i.test(e.message)?"Tu navegador tiene desactivados los gráficos 3D (WebGL).":"No se pudo cargar el editor. Comprueba la conexión e inténtalo de nuevo."; } }
+  }catch(e){ console.error(e);carga.cierra();$(".e3ded-cover").hidden=false;$(".e3ded-app").hidden=true;b.disabled=false;b.textContent="Reintentar";$(".e3ded-err").textContent=/WebGL/i.test(e.message)?"Tu navegador tiene desactivados los gráficos 3D (WebGL).":"No se pudo cargar el editor. Comprueba la conexión e inténtalo de nuevo."; } }
 function montar(OC,TC){ const box=$(".e3ded-view"),cv=$("canvas");
   ren=new T3.WebGLRenderer({canvas:cv,antialias:true,alpha:false});ren.setPixelRatio(Math.min(devicePixelRatio||1,2));
   scene=new T3.Scene();scene.background=new T3.Color("#EEF2F7");camera=new T3.PerspectiveCamera(40,1,.5,6000);camera.up.set(0,0,1);
