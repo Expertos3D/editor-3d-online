@@ -38,7 +38,7 @@ async function abrir(){ const b=$(".e3ded-open");if(b.disabled)return;b.disabled
     // el proyecto guardado se lee antes de mostrar el editor: así nada que se añada o que llegue del visor lo pisa
     let d=null;try{d=await Promise.race([idb("get"),new Promise(r=>setTimeout(r,8e3))]);}catch(e){}
     carga.cierra();$(".e3ded-cover").hidden=true;$(".e3ded-app").hidden=false;montar(o.OrbitControls,c.TransformControls);if(llega)root.scrollIntoView(); /* con el editor abierto la página es más alta */
-    if(d&&d.objs&&d.objs.length){cargar(d);st("Se ha recuperado tu último proyecto, guardado en este navegador.","ok");}else{commit(true);} pintar();ready=true;
+    if(d&&d.objs&&d.objs.length){cargar(d);st("Se ha recuperado tu último proyecto, guardado en este navegador.","ok");}else{commit(true);} ready=true;pintar();
     if(llega)await recibe();
   }catch(e){ console.error(e);carga.cierra();$(".e3ded-cover").hidden=false;$(".e3ded-app").hidden=true;b.disabled=false;b.textContent="Reintentar";$(".e3ded-err").textContent=/WebGL/i.test(e.message)?"Tu navegador tiene desactivados los gráficos 3D (WebGL).":"No se pudo cargar el editor. Comprueba la conexión e inténtalo de nuevo."; } }
 function montar(OC,TC){ const box=$(".e3ded-view"),cv=$("canvas");
