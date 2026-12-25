@@ -13,6 +13,7 @@ Combina figuras con medidas exactas, añade **roscas métricas, agujeros y cajas
 - **Cajas:** con tapa y postes para tornillos.
 - **Operaciones:** unir, restar e intersecar. Después puedes seguir cambiando las medidas de cada pieza.
 - **Archivos:** abre STL, exporta STL o 3MF con un color por pieza y guarda el proyecto para seguir otro día.
+- **Visor 3D:** en expertos3d.com, un botón abre la pieza en el [visor 3D](https://expertos3d.com/software-3d/visor-3d-online) para revisar paredes finas, voladizos y tamaño, y el visor la puede devolver al editor. La pieza no se envía a ningún servidor. Formato: [`docs/PUENTE.md`](https://github.com/Expertos3D/visor-3d-online/blob/main/docs/PUENTE.md) del visor. En una copia suelta el botón solo aparece si el elemento `#e3ded` tiene `data-visor` con la ruta del visor.
 
 ## Primera pieza
 
@@ -31,7 +32,7 @@ El tornillo y la tuerca traen 0,15 mm de holgura por lado cada uno. Es un punto 
 
 - No tiene bocetos ni redondeo de aristas cualesquiera.
 - No exporta STEP.
-- No repara mallas con huecos.
+- No repara mallas con huecos. El visor 3D corrige los defectos más comunes.
 
 ## Usarlo en tu ordenador
 
