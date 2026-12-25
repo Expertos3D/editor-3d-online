@@ -2,10 +2,12 @@
 const CDN="https://cdn.jsdelivr.net/npm/",V3="three@0.187.0",VM="manifold-3d@4.0.0";
 const root=document.getElementById("e3ded"), $=s=>root.querySelector(s), $$=s=>[...root.querySelectorAll(s)];
 const PAL=["#2563EB","#F97316","#16A34A","#A855F7","#E11D48","#0D9488","#CA8A04","#64748B"];
+// Dónde está el visor 3D. En una copia del editor fuera de la web no hay visor y no se enseña el botón
+const VISOR=root.dataset.visor||(/(^|\.)expertos3d\.com$/.test(location.hostname)?"/software-3d/visor-3d-online":"");
 const S={objs:[],sel:[],paso:1,cama:220,modo:"translate",tab:"fig"};
 let seq=1,hist=[],hi=-1,T3,scene,camera,ren,orbit,tc,pivot,bed,ghost,ready=false,view,active=false,timer;
 const nodes=new Map(); // id -> {g,key}
-const st=(t,k)=>{const e=$(".e3ded-st");e.textContent=t||"";e.className="e3ded-st"+(k?" is-"+k:"");};
+const st=(t,k,h)=>{const e=$(".e3ded-st");e.textContent=t||"";if(h)e.insertAdjacentHTML("beforeend"," "+h);e.className="e3ded-st"+(k?" is-"+k:"");};
 const el=(h)=>{const d=document.createElement("div");d.innerHTML=h.trim();return d.firstChild;};
 const nf=(x,d=2)=>(+(+x).toFixed(d)).toLocaleString("es-ES",{maximumFractionDigits:d,useGrouping:false});
 const pn=s=>{const x=parseFloat(String(s).replace(/\s/g,"").replace(",","."));return isFinite(x)?x:NaN;};
@@ -33,8 +35,11 @@ const lib=p=>p.then(x=>{carga.prog=Math.min(.99,carga.prog+.2);return x;});
 async function abrir(){ const b=$(".e3ded-open");if(b.disabled)return;b.disabled=true;carga.abre();
   try{ const [t,o,c,m]=await Promise.all([lib(import(CDN+V3+"/+esm")),lib(import(CDN+V3+"/examples/jsm/controls/OrbitControls.js/+esm")),lib(import(CDN+V3+"/examples/jsm/controls/TransformControls.js/+esm")),lib(import(CDN+VM+"/manifold.js"))]);
     const w=await m.default({locateFile:()=>CDN+VM+"/manifold.wasm"});w.setup();if(!MF)initKernel(w);T3=t;carga.prog=1;carga.pinta();await new Promise(r=>setTimeout(r,60));
-    carga.cierra();$(".e3ded-cover").hidden=true;$(".e3ded-app").hidden=false;montar(o.OrbitControls,c.TransformControls);ready=true;
-    let d=null;try{d=await idb("get");}catch(e){} if(d&&d.objs&&d.objs.length){cargar(d);st("Se ha recuperado tu último proyecto, guardado en este navegador.","ok");}else{commit(true);} pintar();
+    // el proyecto guardado se lee antes de mostrar el editor: así nada que se añada o que llegue del visor lo pisa
+    let d=null;try{d=await Promise.race([idb("get"),new Promise(r=>setTimeout(r,8e3))]);}catch(e){}
+    carga.cierra();$(".e3ded-cover").hidden=true;$(".e3ded-app").hidden=false;montar(o.OrbitControls,c.TransformControls);if(llega)root.scrollIntoView(); /* con el editor abierto la página es más alta */
+    if(d&&d.objs&&d.objs.length){cargar(d);st("Se ha recuperado tu último proyecto, guardado en este navegador.","ok");}else{commit(true);} pintar();ready=true;
+    if(llega)await recibe();
   }catch(e){ console.error(e);carga.cierra();$(".e3ded-cover").hidden=false;$(".e3ded-app").hidden=true;b.disabled=false;b.textContent="Reintentar";$(".e3ded-err").textContent=/WebGL/i.test(e.message)?"Tu navegador tiene desactivados los gráficos 3D (WebGL).":"No se pudo cargar el editor. Comprueba la conexión e inténtalo de nuevo."; } }
 function montar(OC,TC){ const box=$(".e3ded-view"),cv=$("canvas");
   ren=new T3.WebGLRenderer({canvas:cv,antialias:true,alpha:false});ren.setPixelRatio(Math.min(devicePixelRatio||1,2));
@@ -99,9 +104,15 @@ function sel(id,add){ if(id==null){if(!add)S.sel=[];}else if(add){const i=S.sel.
 const movil=()=>root.clientWidth<820;
 
 // ---- historial y guardado ----
-function commit(ini){ const j=JSON.stringify(S.objs);if(!ini&&hist[hi]===j)return;hist=hist.slice(0,hi+1);hist.push(j);if(hist.length>80)hist.shift();hi=hist.length-1;botones();clearTimeout(timer);timer=setTimeout(()=>idb("put",datos()).catch(()=>{}),500); }
-function ir(d){if(hi+d<0||hi+d>=hist.length)return;hi+=d;S.objs=JSON.parse(hist[hi]);S.sel=S.sel.filter(i=>find(i));if(S.sel.length>1)S.sel=tops().map(o=>o.id);idb("put",datos()).catch(()=>{});st("");pintar();botones();}
+function commit(ini){ const j=JSON.stringify(S.objs);if(!ini&&hist[hi]===j)return;hist=hist.slice(0,hi+1);hist.push(j);if(hist.length>80)hist.shift();hi=hist.length-1;botones();clearTimeout(timer);timer=setTimeout(guardar,500); }
+function ir(d){if(hi+d<0||hi+d>=hist.length)return;hi+=d;S.objs=JSON.parse(hist[hi]);S.sel=S.sel.filter(i=>find(i));if(S.sel.length>1)S.sel=tops().map(o=>o.id);guardar();st("");pintar();botones();}
 function botones(){$('[data-a="undo"]').disabled=hi<=0;$('[data-a="redo"]').disabled=hi>=hist.length-1;}
+// El proyecto se guarda solo en este navegador. Si se sigue en otra pestaña, esta deja de guardar para no pisar lo nuevo
+const TAB=Math.random().toString(36).slice(2),canal="BroadcastChannel"in window?new BroadcastChannel("e3d-editor"):null;let ajeno=false;
+function guardar(){clearTimeout(timer);timer=0;if(ajeno)return;idb("put",datos()).then(()=>canal&&canal.postMessage({guarda:TAB}),()=>{});}
+if(canal)canal.onmessage=e=>{if(!ready||ajeno||!e.data||!e.data.guarda||e.data.guarda===TAB)return;ajeno=true;clearTimeout(timer);timer=0;$(".e3ded-aj").hidden=false;};
+// en una pestaña oculta el navegador retrasa los temporizadores: al salir se guarda en el momento
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&timer)guardar();});
 const datos=()=>{const m={};walk(S.objs,n=>{if(n.mid&&meshes.has(n.mid))m[n.mid]=meshes.get(n.mid);});return{app:"expertos3d-editor",ver:1,cama:S.cama,objs:clone(S.objs),meshes:m};};
 function cargar(d){ Object.entries(d.meshes||{}).forEach(([k,v])=>meshes.set(k,v));S.objs=d.objs;S.sel=[];S.cama=d.cama||220;$('[data-c="cama"]').value=S.cama;let m=0;walk(S.objs,n=>{m=Math.max(m,n.id);});seq=m+1;dibCama();commit();pintar();vista("iso"); }
 function idb(op,val){return new Promise((ok,ko)=>{const r=indexedDB.open("e3d-editor",1);r.onupgradeneeded=()=>r.result.createObjectStore("p");r.onerror=()=>ko(r.error);r.onsuccess=()=>{const t=r.result.transaction("p",op==="get"?"readonly":"readwrite"),s=t.objectStore("p"),q=op==="get"?s.get("ult"):s.put(val,"ult");t.oncomplete=()=>{r.result.close();ok(q.result);};t.onerror=()=>ko(t.error);};});}
@@ -118,14 +129,49 @@ function valida(L,pr=0){ if(!Array.isArray(L)||pr>20||L.length>500)throw 0;retur
 async function abrirArch(f){ if(!f)return;st("Abriendo "+f.name+"…");try{ if(f.size>6e7)throw Error("El archivo supera 60 MB.");
    if(/\.stl$/i.test(f.name)){const d=readSTL(await f.arrayBuffer()),mid="m"+Date.now();meshes.set(mid,d);const n={id:seq++,type:"stl",mid,name:f.name.replace(/\.stl$/i,"").slice(0,60),color:PAL[S.objs.length%8],p:{s:100},pos:[0,0,0],rot:[0,0,0]};libre(n);S.objs.push(n);S.sel=[n.id];commit();pintar();vista();st("STL abierto. Se interpreta en milímetros.","ok");}
    else{let d,L;try{d=JSON.parse(await f.text());if(d.app!=="expertos3d-editor")throw 0;const M={};Object.entries(d.meshes||{}).forEach(([k,v])=>M[k]={v:new Float32Array(ub(v.v)),t:new Uint32Array(ub(v.t))});L=valida(d.objs);d={objs:L,cama:[180,220,256,300,350].includes(d.cama)?d.cama:220,meshes:M};}catch(e){throw Error("No es un proyecto de este editor ni un STL.");}cargar(d);st("Proyecto abierto.","ok");}
-  }catch(e){st(e.message||"No se pudo abrir el archivo.","err");} }
+  }catch(e){S.roto=e.tri&&VISOR?{nombre:f.name.replace(/\.stl$/i,""),tri:e.tri}:null;st((e.message||"No se pudo abrir el archivo.")+(e.tri&&!VISOR?" Repáralo en tu laminador y vuelve a abrirlo.":""),"err",S.roto?'<button type="button" data-a="roto">Repararlo en el visor 3D</button>':"");} }
+
+// ---- paso de piezas con el visor 3D ----
+// Las dos páginas comparten un registro de este navegador (IndexedDB «e3d-puente»); nada se envía. Formato: visor-3d-online/docs/PUENTE.md
+const HORA=36e5,MAXT=5e5,MAXP=100;
+let llega=null;
+const pte=(op,k,v)=>new Promise((ok,ko)=>{const r=indexedDB.open("e3d-puente",1);r.onupgradeneeded=()=>r.result.createObjectStore("p");r.onerror=()=>ko(r.error);r.onsuccess=()=>{const t=r.result.transaction("p",op==="get"?"readonly":"readwrite"),s=t.objectStore("p"),q=op==="put"?s.put(v,k):s[op](k);t.oncomplete=()=>{r.result.close();ok(q.result);};t.onerror=t.onabort=()=>{r.result.close();ko(t.error);};};});
+const borraPte=async(k,id)=>{try{const e=await pte("get",k);if(e&&e.id===id)await pte("delete",k);}catch(e){}};
+// Comprueba lo recibido antes de usarlo
+function validaPte(e){ if(e.v!==1||e.unidad!=="mm"||!Array.isArray(e.piezas)||!e.piezas.length)throw Error("La pieza ha llegado dañada. Envíala otra vez desde el visor.");
+  let n=0;for(const p of e.piezas){if(!(p.v instanceof Float32Array)||!(p.t instanceof Uint32Array)||!p.t.length||p.t.length%3||p.v.length%3||p.v.some(x=>!isFinite(x))||p.t.some(i=>i*3>=p.v.length))throw Error("La pieza ha llegado dañada. Envíala otra vez desde el visor.");n+=p.t.length/3;}
+  if(n>MAXT||e.piezas.length>MAXP)throw Error(`El editor admite hasta ${nf(MAXT)} triángulos y ${MAXP} piezas a la vez.`);return e; }
+async function recibe(){ const id=llega;llega=null;history.replaceState(null,"",location.pathname+location.search);
+  try{ st("Recibiendo la pieza del visor…");let e=null;try{e=await pte("get","editor");}catch(x){}if(!e||e.id!==id||!(Date.now()-e.creado<HORA)){st("La pieza del visor ya no está disponible. Vuelve al visor y envíala otra vez.","err");return;}
+    await new Promise(r=>setTimeout(r,30));validaPte(e);
+    const N=[],mal=[],antes=S.objs.length;for(const p of e.piezas){const nom=String(p.nombre||"Pieza").slice(0,60),q=centra(p.v),m={v:q.v,t:p.t};if(!solido(m)){mal.push(nom);continue;}
+      const mid="m"+id+"-"+N.length;meshes.set(mid,m);N.push({id:seq++,type:"stl",mid,name:nom,color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color.toUpperCase():PAL[0],p:{s:100},pos:q.c,rot:[0,0,0]});}
+    if(!N.length)throw Error("El editor solo trabaja con sólidos cerrados. Repara la pieza en el visor y envíala otra vez.");
+    // el conjunto se mueve entero: las piezas conservan su posición relativa
+    const b=N.map(bb).reduce((a,x)=>({min:a.min.map((y,i)=>Math.min(y,x.min[i])),max:a.max.map((y,i)=>Math.max(y,x.max[i]))})),c=sitio(b,S.objs),d=[+c[0].toFixed(2),+c[1].toFixed(2),-b.min[2]];
+    N.forEach(n=>n.pos=n.pos.map((x,i)=>+(x+d[i]).toFixed(4)));S.objs.push(...N);S.sel=N.map(n=>n.id);const nom=$('[data-c="nom"]');if(!antes&&nom.value==="pieza"&&e.nombre)nom.value=String(e.nombre).slice(0,60);
+    commit();pintar();vista(antes?null:"iso");if(movil())tab("lst");borraPte("editor",id);
+    st((N.length===1?"Pieza recibida del visor":N.length+" piezas recibidas del visor")+", en milímetros."+(antes?" Se ha añadido a tu proyecto.":"")+(mal.length?` No se ha podido usar «${mal[0]}»${mal.length>1?" ni "+(mal.length-1)+" más":""}: no es un sólido cerrado.`:""),mal.length?"err":"ok");
+  }catch(x){st(x.message||"No se pudo recibir la pieza.","err");} }
+async function alVisor(roto){ try{ let P,av="";
+    if(roto){const t=new Uint32Array(roto.tri.length/3);for(let i=0;i<t.length;i++)t[i]=i;P=[{nombre:roto.nombre,color:"#9DB2CE",v:Float32Array.from(roto.tri),t}];}
+    else{const x=salen();if(!x.L.length){st("Añade primero una figura.","err");return;}av=x.av;P=x.L.map(o=>{const m=world(o),r=raw(m);m.delete();return{nombre:o.name,color:o.color,v:r.v,t:r.t};}).filter(p=>p.t.length);if(!P.length)throw Error("La pieza está vacía.");}
+    const e={v:1,id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),de:"editor",nombre:roto?roto.nombre:nombre(),unidad:"mm",creado:Date.now(),piezas:P,panel:roto?"revisar":"imprimir"},u=location.origin+VISOR+"#desde=editor&n="+e.id;
+    try{await pte("put","visor",e);}catch(x){throw Error("Este navegador no deja guardar datos de la página. Descarga el STL y ábrelo en el visor.");}
+    setTimeout(()=>borraPte("visor",e.id),6e5);window.name=window.name||"e3d-editor";const w=window.open(u,"_blank");
+    if(w)st("Enviado al visor, en una pestaña nueva. Tu proyecto sigue aquí."+av,av?"err":"ok");else st("El navegador ha bloqueado la pestaña nueva."+av,"err",`<a href="${esc(u)}" target="_blank">Abrir el visor 3D</a>`);
+  }catch(x){st(x.message||"No se pudo enviar la pieza.","err");} }
+// Lo mira al cargar la página y cuando el visor reutiliza esta misma pestaña
+function mira(){ const q=new URLSearchParams(location.hash.slice(1));if(q.get("desde")!=="visor"||!q.get("n"))return;llega=q.get("n");(root.classList.contains("is-full")?$(".e3ded-bar"):root).scrollIntoView();if(ready)recibe();else abrir(); }
 
 // ---- acciones ----
-function libre(n){ const b=safe(()=>bb(n));if(!b)return;const w=b.max[0]-b.min[0],d=b.max[1]-b.min[1],cx=(b.min[0]+b.max[0])/2,cy=(b.min[1]+b.max[1])/2,O=S.objs.filter(o=>o!==n).map(o=>safe(()=>bb(o))).filter(Boolean),H=S.cama/2;
+function libre(n){ const b=safe(()=>bb(n));if(!b)return;const c=sitio(b,S.objs.filter(o=>o!==n));n.pos[0]=+(n.pos[0]+c[0]).toFixed(2);n.pos[1]=+(n.pos[1]+c[1]).toFixed(2); }
+// Cuánto hay que mover una caja para dejarla en la cama sin tocar las demás piezas
+function sitio(b,otras){ const w=b.max[0]-b.min[0],d=b.max[1]-b.min[1],cx=(b.min[0]+b.max[0])/2,cy=(b.min[1]+b.max[1])/2,O=otras.map(o=>safe(()=>bb(o))).filter(Boolean),H=S.cama/2;
   const libreEn=(x,y)=>!O.some(q=>q.max[0]>x-w/2-4&&q.min[0]<x+w/2+4&&q.max[1]>y-d/2-4&&q.min[1]<y+d/2+4),C=[];
   for(let x=-H;x<=H;x+=5)for(let y=-H;y<=H;y+=5)if(!x&&!y||Math.abs(x)+w/2<=H&&Math.abs(y)+d/2<=H)C.push([x,y]);
   C.sort((p,q)=>Math.hypot(...p)-Math.hypot(...q)||q[0]-p[0]);let c=C.find(p=>libreEn(...p));
-  if(!c)c=[Math.ceil(Math.max(...O.map(q=>q.max[0]))+w/2+6),0];n.pos[0]=+(n.pos[0]+c[0]-cx).toFixed(2);n.pos[1]=+(n.pos[1]+c[1]-cy).toFixed(2); }
+  if(!c)c=[Math.ceil(Math.max(...O.map(q=>q.max[0]))+w/2+6),0];return[c[0]-cx,c[1]-cy]; }
 function nuevo(t,p){ const n={id:seq++,type:t,name:SH[t].n,color:PAL[S.objs.length%PAL.length],p:Object.assign(defP(t),p||{}),pos:[0,0,0],rot:[0,0,0]};return n; }
 function add(t){ const n=nuevo(t),b=tops()[0];const x=SH[t].her&&b&&safe(()=>bb(b));
   if(x){const L=x.max[2]-x.min[2];if(t==="paso")n.p.L=+Math.max(L,1).toFixed(2);else n.p.L=+Math.max(Math.min(n.p.L,L),1).toFixed(2);n.pos=[+((x.min[0]+x.max[0])/2).toFixed(2),+((x.min[1]+x.max[1])/2).toFixed(2),+(x.max[2]-n.p.L).toFixed(3)];S.objs.push(n);S.sel=[b.id,n.id];commit();pintar();st("Colocado sobre «"+b.name+"». Muévelo si hace falta y pulsa «Restar».","ok");}
@@ -151,7 +197,10 @@ function alinear(eje,q){const L=tops();if(L.length<2)return;const a=safe(()=>bb(
    const i=+eje;mv(i,q==="0"?a.min[i]-b.min[i]:q==="2"?a.max[i]-b.max[i]:(a.min[i]+a.max[i]-b.min[i]-b.max[i])/2);});commit();pintar();}
 function repetir(){const L=tops();if(!L.length)return;const v=k=>pn($(`[data-r="${k}"]`).value),nx=Math.round(v("nx"))||1,ny=Math.round(v("ny"))||1,sx=v("sx")||0,sy=v("sy")||0;if(nx<1||ny<1||nx*ny*L.length>200){st("Como máximo, 200 copias en total.","err");return;}
   const N=[];for(let i=0;i<nx;i++)for(let j=0;j<ny;j++)if(i||j)L.forEach(o=>{const c=reid(clone(o));c.pos[0]=+(c.pos[0]+i*sx).toFixed(3);c.pos[1]=+(c.pos[1]+j*sy).toFixed(3);N.push(c);});S.objs.push(...N);S.sel=[...L,...N].map(o=>o.id);commit();pintar();st(N.length+" copias añadidas.","ok");}
-async function exportar(k){ const act=document.activeElement;if(act&&act.tagName==="INPUT"&&root.contains(act))act.blur(); /* en el móvil el campo puede seguir abierto: se aplica antes de exportar */ if(!S.objs.length){st("Añade primero una figura.","err");return;}let L=$('[data-c="solo"]').checked&&tops().length?tops():S.objs;const her=o=>o.type&&SH[o.type]&&SH[o.type].her,M=L.filter(o=>!her(o)),av=M.length&&M.length<L.length?" Los agujeros sin restar no se han incluido.":"";if(M.length)L=M;const bt=$$('[data-x]');bt.forEach(b=>b.disabled=true);st("Preparando el archivo…");await new Promise(r=>setTimeout(r,30));
+// Piezas que se exportan: las elegidas o todas, sin los agujeros que aún no se han restado
+function salen(){ const act=document.activeElement;if(act&&act.tagName==="INPUT"&&root.contains(act))act.blur(); /* en el móvil el campo puede seguir abierto: se aplica antes de exportar */
+  const L=$('[data-c="solo"]').checked&&tops().length?tops():S.objs,her=o=>o.type&&SH[o.type]&&SH[o.type].her,M=L.filter(o=>!her(o));return{L:M.length?M:[...L],av:M.length&&M.length<L.length?" Los agujeros sin restar no se han incluido.":""}; }
+async function exportar(k){ const{L,av}=salen();if(!L.length){st("Añade primero una figura.","err");return;}const bt=$$('[data-x]');bt.forEach(b=>b.disabled=true);st("Preparando el archivo…");await new Promise(r=>setTimeout(r,30));
   try{ if(k==="stl"){const m=scope(()=>{const u=MF.union(L.map(o=>place(ev(o),o)));if(u.isEmpty())throw Error("La pieza está vacía.");return u;});const r=raw(m);m.delete();const d=stl([r]);bajar(d,nombre()+".stl","model/stl");st(`Listo: ${nombre()}.stl, ${(r.t.length/3).toLocaleString("es-ES")} triángulos, medidas en mm.${av}`,av?"err":"ok");}
    else if(k==="3mf"){const P=L.map(o=>{const m=world(o),r=raw(m);m.delete();return{...r,name:o.name,color:o.color};}).filter(p=>p.t.length);if(!P.length)throw Error("La pieza está vacía.");bajar(await mf3(P),nombre()+".3mf","model/3mf");st(`Listo: ${nombre()}.3mf con ${P.length} ${P.length===1?"objeto":"objetos"}.${av}`,av?"err":"ok");}
    else{const d=datos();Object.keys(d.meshes).forEach(q=>d.meshes[q]={v:b64(d.meshes[q].v),t:b64(d.meshes[q].t)});bajar(JSON.stringify(d),nombre()+".e3d.json","application/json");st("Proyecto guardado. Ábrelo aquí con «Abrir».","ok");}
@@ -217,7 +266,7 @@ function eventos(){ $(".e3ded-open").addEventListener("click",abrir);
   root.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!ready||b.disabled)return;const d=b.dataset;
    if(d.f)add(d.f);else if(d.s)sel(+d.s,e.shiftKey||e.ctrlKey||e.metaKey);else if(d.o)unir(d.o);else if(d.al)alinear(d.al,d.q);else if(d.x)exportar(d.x);else if(d.t)tab(d.t);else if(d.w)vista(d.w);else if(d.e)ejemplo(d.e);else if(d.m){S.modo=d.m;pintar();}
    else if(d.col){const L=tops();L.forEach(o=>o.color=d.col);commit();pintar();}
-   else if(d.a)({undo:()=>ir(-1),redo:()=>ir(1),dup:duplicar,del:borrar,cama:aCama,sep:()=>separar(tops()[0]),rep:repetir,open:()=>$(".e3ded-file").click(),full:pleno,
+   else if(d.a)({undo:()=>ir(-1),redo:()=>ir(1),dup:duplicar,del:borrar,cama:aCama,sep:()=>separar(tops()[0]),rep:repetir,open:()=>$(".e3ded-file").click(),full:pleno,visor:()=>alVisor(),roto:()=>S.roto&&alVisor(S.roto),recarga:async()=>{try{const d=await idb("get");if(!d)return;ajeno=false;$(".e3ded-aj").hidden=true;cargar(d);st("Aquí tienes lo último que guardaste en la otra pestaña.","ok");}catch(e){st("No se pudo leer el proyecto guardado.","err");}},
      elegir,nuevo:()=>{S.elige=false;S.objs=[];S.sel=[];commit();pintar();st("Mesa vacía. Con «Deshacer» recuperas lo anterior.","ok");}}[d.a]||(()=>{}))(); });
   root.addEventListener("change",e=>{const t=e.target,d=t.dataset;if(!ready)return;if(d.ck){sel(+d.ck,true);}else if(d.c==="cama"){S.cama=+t.value;dibCama();medidas();}else if(d.c==="paso"){S.paso=+t.value;pivote();}else if(t.classList.contains("e3ded-file")){abrirArch(t.files[0]);t.value="";}else if(d.p||d.v||d.k)aplica(t);});
   root.addEventListener("toggle",e=>{if(e.target.tagName==="DETAILS"&&e.target.closest(".e3ded-pr"))root.dataset.rep=e.target.open?"1":"";},true);
@@ -231,4 +280,4 @@ function tecla(e){const c=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();let ok=true
   else if(/^arrow/.test(k)&&tops().length&&!c){const s=S.paso*(e.shiftKey?10:1),i=k==="arrowleft"||k==="arrowright"?0:1,d=k==="arrowright"||k==="arrowup"?1:-1;tops().forEach(o=>o.pos[i]=+(o.pos[i]+d*s).toFixed(3));commit();pintar();}
   else ok=false;if(ok)e.preventDefault();}
 function pleno(){const f=root.classList.toggle("is-full");document.documentElement.style.overflow=f?"hidden":"";$('[data-a="full"]').textContent=f?"Salir":"Pantalla completa";if(f){root._p=document.createComment("e3d");root.before(root._p);document.body.appendChild(root);}else if(root._p){root._p.replaceWith(root);}talla();}
-eventos();tab("fig");
+eventos();tab("fig");$('[data-a="visor"]').hidden=!VISOR;if(VISOR){mira();addEventListener("hashchange",mira);}

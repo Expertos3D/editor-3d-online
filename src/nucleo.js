@@ -165,7 +165,11 @@ function readSTL(buf){ const d=new DataView(buf);let tri=[];const n=buf.byteLeng
   for(const q of [0,1e5,1e4,1e3]){ const f=q?x=>Math.round(x*q):x=>x,map=new Map(),v=[],t=[],T=[];
    for(let i=0;i<tri.length;i+=3){const k=f(tri[i])+","+f(tri[i+1])+","+f(tri[i+2]);let n=map.get(k);if(n===undefined){n=v.length/3;map.set(k,n);v.push(tri[i]-cx,tri[i+1]-cy,tri[i+2]-cz);}t.push(n);}
    for(let i=0;i<t.length;i+=3)if(t[i]!==t[i+1]&&t[i+1]!==t[i+2]&&t[i]!==t[i+2])T.push(t[i],t[i+1],t[i+2]);
-   const o={v:new Float32Array(v),t:new Uint32Array(T)};let ok=false;
-   scope(()=>{try{const m=reg(new MF(new W.Mesh({numProp:3,vertProperties:o.v,triVerts:o.t})));ok=m.status()==="NoError"&&!m.isEmpty()&&m.volume()>0;}catch(e){}});
-   if(ok) return o; }
-  throw Error("El STL tiene huecos o caras sueltas y no se puede editar. Repáralo en tu laminador y vuelve a abrirlo."); }
+   const o={v:new Float32Array(v),t:new Uint32Array(T)};
+   if(solido(o)) return o; }
+  const e=Error("El STL tiene huecos o caras sueltas y no se puede editar.");e.tri=tri;throw e; }
+// ¿Es un sólido cerrado y al derecho?
+function solido(o){ let ok=false;scope(()=>{try{const m=reg(new MF(new W.Mesh({numProp:3,vertProperties:o.v,triVerts:o.t})));ok=m.status()==="NoError"&&!m.isEmpty()&&m.volume()>0;}catch(e){}});return ok; }
+// Malla con coordenadas absolutas -> malla centrada en su base y el punto donde estaba
+function centra(v){ const a=[1/0,1/0,1/0],b=[-1/0,-1/0,-1/0];for(let i=0;i<v.length;i++){const j=i%3;if(v[i]<a[j])a[j]=v[i];if(v[i]>b[j])b[j]=v[i];}
+  const c=[(a[0]+b[0])/2,(a[1]+b[1])/2,a[2]].map(x=>+x.toFixed(3)),o=new Float32Array(v.length);for(let i=0;i<v.length;i++)o[i]=v[i]-c[i%3];return{v:o,c}; }

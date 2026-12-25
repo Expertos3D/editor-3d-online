@@ -1,4 +1,4 @@
-#e3ded{font-family:var(--t-text-font,Arial,sans-serif);--b:#1D4ED8;--l:#E2E8F0;--m:#475569;--i:#0F172A;color:var(--i);font-size:15px;line-height:1.4;text-align:left}
+#e3ded{scroll-margin-top:80px;font-family:var(--t-text-font,Arial,sans-serif);--b:#1D4ED8;--l:#E2E8F0;--m:#475569;--i:#0F172A;color:var(--i);font-size:15px;line-height:1.4;text-align:left}
 #e3ded *{box-sizing:border-box}#e3ded [hidden]{display:none!important}
 #e3ded button,#e3ded input,#e3ded select{font:inherit;color:inherit}
 #e3ded button{cursor:pointer;border:1px solid #CBD5E1;background:#fff;border-radius:8px;padding:7px 11px;font-size:14px;font-weight:600;line-height:1.25}
@@ -34,6 +34,9 @@
 .e3ded-pie input[type=text]{width:150px;border:1px solid #CBD5E1;border-radius:8px;padding:6px 9px;background:#fff}
 .e3ded-pie label{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--m)}
 .e3ded-st{position:absolute;left:10px;top:10px;pointer-events:none;box-shadow:0 2px 10px rgba(15,23,42,.1);font-size:13.5px;color:var(--m);background:#fff;border:1px solid var(--l);border-radius:8px;padding:6px 10px;max-width:min(calc(100% - 245px),460px)}.e3ded-st:empty{display:none}.e3ded-st.is-err{color:#B91C1C}.e3ded-st.is-ok{color:#15803D}
+#e3ded .e3ded-st button,.e3ded-st a{pointer-events:auto;color:var(--b)}#e3ded .e3ded-st button{display:block;margin-top:6px;padding:6px 10px;font-size:13px}.e3ded-st a{font-weight:600}
+.e3ded-aj:not([hidden])~.e3ded-ov{bottom:58px}@media(max-width:860px){.e3ded-aj:not([hidden])~.e3ded-ov{bottom:96px}}
+.e3ded-aj{position:absolute;left:0;right:0;bottom:0;z-index:2;background:#FFF4DC;color:#7A4B00;border-top:1px solid #F0C36D;padding:9px 12px;font-size:13.5px}#e3ded .e3ded-aj button{margin-left:6px;padding:5px 9px;font-size:13px;color:var(--i)}
 .e3ded-c{background:#fff;border:1px solid var(--l);border-radius:10px;padding:10px 11px;margin:0 0 9px}.e3ded-c summary{cursor:pointer;font-weight:600;font-size:14px}.e3ded-c summary+*{margin-top:9px}
 .e3ded-f{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:8px;align-items:center;margin:0 0 7px;font-size:13.5px;color:var(--m)}
 .e3ded-f.is-w{grid-template-columns:auto minmax(0,1fr)}.e3ded-i{position:relative;display:block}.e3ded-i i{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-style:normal;font-size:12px;color:#64748B;pointer-events:none}
